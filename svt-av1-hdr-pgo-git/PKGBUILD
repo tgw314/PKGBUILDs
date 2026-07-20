@@ -1,0 +1,168 @@
+# Maintainer : Koki Tagawa <me@k0k1.dev>
+#
+# Shared library (libSvtAv1Enc.so) built from source for ffmpeg compatibility.
+# SvtAv1EncApp (CLI) downloaded from GitHub Actions PGO/LTO builds.
+
+pkgname=svt-av1-hdr-pgo-git
+_pkgname=svt-av1-hdr
+pkgver=20260715.8b4b9f5
+pkgrel=1
+pkgdesc='SVT-AV1 Encoder with perceptual enhancements (shared lib from source, CLI from GHA PGO/LTO build)'
+arch=('x86_64')
+url='https://github.com/juliobbv-p/svt-av1-hdr'
+license=('BSD-3-Clause-Clear' 'custom: Alliance for Open Media Patent License 1.0')
+depends=('glibc' 'gcc-libs')
+makedepends=('git' 'cmake' 'yasm' 'clang' 'mold' 'llvm' 'curl' 'jq')
+provides=('svt-av1' 'svt-av1-git' 'svt-av1-hdr')
+conflicts=('svt-av1' 'svt-av1-git' 'svt-av1-hdr-git' 'svt-av1-hdr-optimized-git')
+source=("git+https://github.com/juliobbv-p/${_pkgname}.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "${srcdir}/${_pkgname}"
+  local _tag
+  _tag=$(curl -sfL "https://api.github.com/repos/juliobbv-p/${_pkgname}/releases/latest" | jq -r '.tag_name // empty')
+  if [[ "$_tag" = pgo-build-* ]]; then
+    local _suffix="${_tag#pgo-build-}"
+    local _date="${_suffix%-*}"
+    _date="${_date//-/}"
+    local _sha="${_suffix##*-}"
+    if [[ -n "$_date" && -n "$_sha" ]]; then
+      printf "%s.%s" "$_date" "$_sha"
+      return
+    fi
+  fi
+  printf "%s.r%s.g%s" \
+    "$(grep -m 1 'project(svt-av1 VERSION' CMakeLists.txt | sed -n 's/.*VERSION \([0-9.]*\).*/\1/p')" \
+    "$(git rev-list --count HEAD)" \
+    "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+  cd "${srcdir}/${_pkgname}"
+
+  local _release_data
+  _release_data=$(curl -sfL "https://api.github.com/repos/juliobbv-p/${_pkgname}/releases/latest") || true
+  if [[ -z "$_release_data" ]]; then
+    error "Failed to fetch latest release from GitHub API"
+    return 1
+  fi
+
+  local _tag
+  _tag=$(echo "$_release_data" | jq -r '.tag_name // empty')
+  if [[ -z "$_tag" ]]; then
+    error "Failed to parse tag from release data"
+    return 1
+  fi
+
+  # Checkout the exact commit from the GHA release tag
+  if [[ "$_tag" = pgo-build-* ]]; then
+    local _sha="${_tag##*-}"
+    msg2 "Checking out commit ${_sha} from tag ${_tag}"
+    if ! git checkout -f "$_sha" 2>/dev/null; then
+      warning "Commit ${_sha} not found in local clone, staying on current HEAD"
+    fi
+  else
+    warning "Unexpected tag format: ${_tag}, staying on current HEAD"
+  fi
+
+  # CPU feature detection
+  local _flags
+  _flags=$(grep -m 1 '^flags\s*:' /proc/cpuinfo | sed 's/.*: //')
+
+  # Priority-ordered variant names (most to least optimized)
+  local _variants=("icelake-server+znver5" "znver2" "x86-64-v3+znver2")
+  local _chosen=""
+  local _chosen_url=""
+  local _chosen_digest=""
+  local _asset_name=""
+
+  for _variant in "${_variants[@]}"; do
+    case "$_variant" in
+      "icelake-server+znver5")
+        if ! echo "$_flags" | grep -q 'avx512_vnni' || \
+           ! echo "$_flags" | grep -q 'avx512_vbmi2' || \
+           ! echo "$_flags" | grep -q 'avx512_vpopcntdq'; then
+          continue
+        fi
+        ;;
+      "znver2")
+        if ! echo "$_flags" | grep -q 'avx2'; then
+          continue
+        fi
+        ;;
+      "x86-64-v3+znver2")
+        if ! echo "$_flags" | grep -q 'avx2'; then
+          continue
+        fi
+        ;;
+    esac
+
+    _asset_name="Linux_x86-64_${_variant}.tar.xz"
+    _chosen_url=$(echo "$_release_data" | jq -r --arg name "$_asset_name" '.assets[] | select(.name == $name) | .browser_download_url // empty')
+
+    if [[ -n "$_chosen_url" ]]; then
+      _chosen="$_variant"
+      _chosen_digest=$(echo "$_release_data" | jq -r --arg name "$_asset_name" '.assets[] | select(.name == $name) | .digest // empty')
+      break
+    fi
+  done
+
+  if [[ -z "$_chosen" ]]; then
+    error "No compatible Linux x86-64 asset found in latest release"
+    return 1
+  fi
+
+  msg2 "Selected variant: ${_chosen}"
+
+  local _download_name="svt-av1-hdr-pgo-git.tar.xz"
+  msg2 "Downloading ${_asset_name}"
+  curl -sL -o "${srcdir}/${_download_name}" "$_chosen_url"
+
+  if [[ -n "$_chosen_digest" ]]; then
+    _chosen_digest="${_chosen_digest#sha256:}"
+    msg2 "Verifying SHA256 checksum"
+    echo "${_chosen_digest}  ${srcdir}/${_download_name}" | sha256sum -c
+  fi
+}
+
+build() {
+  local _commonflags="-O3 -ffast-math -march=native -mtune=native -flto=thin -pipe -fno-math-errno -fomit-frame-pointer -fno-semantic-interposition -fno-stack-protector -fno-stack-clash-protection -fno-sanitize=all -fno-dwarf2-cfi-asm -fstrict-aliasing -fstrict-overflow -fno-zero-initialized-in-bss -ffunction-sections -fdata-sections -fno-pic -fno-pie"
+
+  local _cflags="${CFLAGS/-Wp,-D_FORTIFY_SOURCE=3/} ${_commonflags}"
+  local _cxxflags="${CXXFLAGS/-Wp,-D_FORTIFY_SOURCE=3/} ${_commonflags} -stdlib=libstdc++"
+
+  local _ldflags="${LDFLAGS} -flto=thin -fuse-ld=mold -rtlib=compiler-rt -unwindlib=libunwind -Wl,-O3 -Wl,--lto-O3 -Wl,--as-needed -Wl,-z,norelro -Wl,--build-id=none -Wl,--relax -Wl,-z,noseparate-code -Wl,--no-eh-frame-hdr -Wl,-znow -Wl,--gc-sections -Wl,--icf=all"
+
+  local _cmake_args=(
+    -DCMAKE_INSTALL_PREFIX=/usr
+    -DCMAKE_BUILD_TYPE=Release
+    -DNATIVE=ON
+    -DSVT_AV1_LTO=OFF
+    -DBUILD_SHARED_LIBS=ON
+    -DBUILD_APPS=OFF
+    -DCMAKE_C_COMPILER=clang
+    -DCMAKE_CXX_COMPILER=clang++
+    -DCMAKE_C_FLAGS="${_cflags}"
+    -DCMAKE_CXX_FLAGS="${_cxxflags}"
+    -DCMAKE_EXE_LINKER_FLAGS="${_ldflags}"
+    -DCMAKE_SHARED_LINKER_FLAGS="${_ldflags}"
+    -DCMAKE_MODULE_LINKER_FLAGS="${_ldflags}"
+  )
+
+  cd "${srcdir}/${_pkgname}"
+  cmake -B build -S . "${_cmake_args[@]}"
+  make -C build
+}
+
+package() {
+  cd "${srcdir}"
+
+  make -C "${_pkgname}/build" DESTDIR="${pkgdir}" install
+
+  tar -xf svt-av1-hdr-pgo-git.tar.xz
+  install -Dm755 SvtAv1EncApp "${pkgdir}/usr/bin/SvtAv1EncApp"
+  rm -f SvtAv1EncApp
+
+  install -Dm644 "${_pkgname}"/{LICENSE,PATENTS}.md -t "${pkgdir}/usr/share/licenses/${pkgname}"
+}
