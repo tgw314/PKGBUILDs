@@ -1,0 +1,44 @@
+# Maintainer : Koki Tagawa <me@k0k1.dev>
+
+pkgname=vship-vulkan-git
+_pkgname=Vship
+pkgver=5.1.0.28.gca56770
+pkgrel=1
+pkgdesc="Library and CLI tool for computing the metric difference between two videos (Vulkan version)"
+arch=('x86_64')
+url="https://codeberg.org/Line-fr/Vship"
+license=('MIT')
+depends=('ffms2' 'vulkan-icd-loader')
+optdepends=('vulkan-radeon: AMD GPU Vulkan driver'
+            'vulkan-intel: Intel GPU Vulkan driver'
+            'nvidia-utils: NVIDIA GPU Vulkan driver')
+makedepends=('git' 'clang' 'pkgconf' 'ffms2' 'vulkan-headers' 'vulkan-icd-loader')
+provides=('vship' 'libvship' 'ffvship')
+conflicts=('vship' 'vship-amd-git' 'vship-cuda-git')
+source=("${_pkgname}::git+${url}.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "${_pkgname}"
+  git describe --tags --long | sed 's/^v//;s/-/./g'
+}
+
+build() {
+  cd "${_pkgname}"
+
+  # Build Vulkan library (shaders are prebuilt in the repo, slangc not needed)
+  make buildVulkan
+
+  # Build CLI tool using clang++ (as specified in Makefile)
+  make buildFFVSHIP
+}
+
+package() {
+  cd "${_pkgname}"
+
+  # Makefile respects PREFIX and DESTDIR
+  make PREFIX="/usr" DESTDIR="${pkgdir}" install
+
+  # Install license which is not handled by Makefile
+  install -Dm644 LICENSE -t "${pkgdir}/usr/share/licenses/${pkgname}/"
+}
