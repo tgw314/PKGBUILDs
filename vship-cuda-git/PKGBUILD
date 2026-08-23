@@ -2,7 +2,7 @@
 
 pkgname=vship-cuda-git
 _pkgname=Vship
-pkgver=5.0.0.7.g4b400e5
+pkgver=5.1.0.39.gc0c5639
 pkgrel=1
 pkgdesc="Library and CLI tool for computing the metric difference between two videos (CUDA version)"
 arch=('x86_64')
@@ -26,11 +26,13 @@ build() {
   # Set path for nvcc
   export PATH="/opt/cuda/bin:${PATH}"
 
-  # Build CUDA library optimized for the local GPU architecture (-arch=native)
-  make buildcuda
-  
+  # nvcc cannot parse GCC-only flags from makepkg's CXXFLAGS/LDFLAGS; the
+  # Makefile already supplies -std=c++17, version macros, -arch=native, -fPIC
+  # -j1: cleanbuild/genpkgConfig race when parallel (each target is one command)
+  make -j1 BACKEND=Cuda ARCH=native CXXFLAGS='' LDFLAGS='' build
+
   # Build CLI tool using clang++ (as specified in Makefile)
-  make buildFFVSHIP
+  make -j1 buildFFVSHIP
 }
 
 package() {
@@ -38,6 +40,9 @@ package() {
   
   # Makefile respects PREFIX and DESTDIR
   make PREFIX="/usr" DESTDIR="${pkgdir}" install
+
+  # Upstream bakes the staging DESTDIR into the pkg-config prefix; undo it
+  sed -i "s#${pkgdir}##" "${pkgdir}/usr/lib/pkgconfig/libvship.pc"
   
   # Install license which is not handled by Makefile
   install -Dm644 LICENSE -t "${pkgdir}/usr/share/licenses/${pkgname}/"
