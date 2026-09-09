@@ -9,7 +9,7 @@ arch=('x86_64')
 url="https://codeberg.org/Line-fr/Vship"
 license=('MIT')
 depends=('ffms2' 'nvidia-utils')
-makedepends=('git' 'cuda' 'clang' 'pkgconf')
+makedepends=('git' 'cuda' 'clang' 'pkgconf' 'vapoursynth')
 provides=('vship' 'libvship' 'ffvship')
 conflicts=('vship' 'ffvship-amd-git')
 source=("${_pkgname}::git+${url}.git")
@@ -43,7 +43,18 @@ package() {
 
   # Upstream bakes the staging DESTDIR into the pkg-config prefix; undo it
   sed -i "s#${pkgdir}##" "${pkgdir}/usr/lib/pkgconfig/libvship.pc"
-  
+
+  # R74+: VapourSynth loads plugins from vapoursynth.get_plugin_dir(), so
+  # move the plugin out of the Makefile's legacy /usr/lib/vapoursynth.
+  # Keep the /usr/lib/libvship.so real file and link to it relatively; the
+  # relative depth is computed so the path survives Python minor bumps.
+  local _plugin_dir="$(python3 -c 'import vapoursynth; print(vapoursynth.get_plugin_dir())')"
+  rm "${pkgdir}/usr/lib/vapoursynth/libvship.so"
+  rmdir "${pkgdir}/usr/lib/vapoursynth"
+  install -d "${pkgdir}${_plugin_dir}"
+  ln -s "$(realpath -m --relative-to="${pkgdir}${_plugin_dir}" \
+    "${pkgdir}/usr/lib/libvship.so")" "${pkgdir}${_plugin_dir}/libvship.so"
+
   # Install license which is not handled by Makefile
   install -Dm644 LICENSE -t "${pkgdir}/usr/share/licenses/${pkgname}/"
 }
