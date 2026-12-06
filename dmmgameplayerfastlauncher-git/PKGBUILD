@@ -4,7 +4,7 @@ _pkgname=DMMGamePlayerFastLauncher
 _tclh_pkg=tkinter_colored_logging_handlers
 _tclh_ver=0.0.4
 pkgver=6.5.0rc5.r20.gfe42d3d
-pkgrel=1
+pkgrel=2
 pkgdesc='DMM Game Player Fast Launcher for secure and fast start-up'
 arch=('any')
 url='https://github.com/fa0311/DMMGamePlayerFastLauncher'
@@ -31,6 +31,7 @@ depends=(
 makedepends=('git')
 checkdepends=('xorg-server-xvfb')
 optdepends=(
+  'dwproton-bin: Proton build with Dawn Winery fixes for dgp-proton'
   'firefox: browser login support'
   'google-chrome: browser login support'
   'microsoft-edge-stable-bin: browser login support'
@@ -45,12 +46,14 @@ source=(
   "https://files.pythonhosted.org/packages/source/t/tkinter-colored-logging-handlers/${_tclh_pkg}-${_tclh_ver}.tar.gz"
   'dgp'
   'dgp-gui'
+  'dgp-proton'
   'dmmgameplayerfastlauncher.desktop'
 )
 sha256sums=('SKIP'
             'e15cecadfcb297f28de0bc055e14032d9bd7087e914c2afaa86eeea8238bd622'
             'cbc0f1e63825155d3741d6be37a828cd1fd8aca28ba041012a406409e61f2f02'
             'a2ac986e9990f9ed9e6eb28a3a4e12a007416c67bc6771d24625e9cd5e8a9ace'
+            '34ee7721c664722ac5b37baa2c4177a79ee7e8fbed15b78ae616f3b231c2ac48'
             'acd9707bcf79567873d1a62380a0bd4eccbd8c614bfb73f2535d73740008024b')
 
 pkgver() {
@@ -99,8 +102,8 @@ package() {
 
   install -Dm755 "${srcdir}/dgp" -t "${pkgdir}/usr/bin"
   install -Dm755 "${srcdir}/dgp-gui" -t "${pkgdir}/usr/bin"
+  install -Dm755 "${srcdir}/dgp-proton" -t "${pkgdir}/usr/bin"
   ln -s dgp-gui "${pkgdir}/usr/bin/dmmgameplayerfastlauncher"
-  ln -s ../lib/dmmgameplayerfastlauncher/proton/dgp-proton "${pkgdir}/usr/bin/dgp-proton"
 
   install -Dm644 assets/icons/DMMGamePlayerFastLauncher.png \
     "${pkgdir}/usr/share/icons/hicolor/512x512/apps/dmmgameplayerfastlauncher.png"

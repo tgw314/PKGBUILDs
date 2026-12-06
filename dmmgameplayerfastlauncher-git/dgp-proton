@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+
+if [ -z "${DGP_PROTON:-}" ] && [ -x /usr/share/steam/compatibilitytools.d/dwproton/proton ]; then
+  export DGP_PROTON=/usr/share/steam/compatibilitytools.d/dwproton
+fi
+
+exec /usr/lib/dmmgameplayerfastlauncher/proton/dgp-proton "$@"
