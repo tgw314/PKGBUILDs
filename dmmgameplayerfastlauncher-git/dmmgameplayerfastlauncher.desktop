@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=DMMGamePlayerFastLauncher
+Comment=DMM Game Player Fast Launcher for secure and fast start-up
+Exec=dgp-gui
+Icon=dmmgameplayerfastlauncher
+Terminal=false
+Categories=Game;

@@ -1,0 +1,113 @@
+# Maintainer: Koki Tagawa <me@k0k1.dev>
+pkgname=dmmgameplayerfastlauncher-git
+_pkgname=DMMGamePlayerFastLauncher
+_tclh_pkg=tkinter_colored_logging_handlers
+_tclh_ver=0.0.4
+pkgver=6.5.0rc5.r20.gfe42d3d
+pkgrel=1
+pkgdesc='DMM Game Player Fast Launcher for secure and fast start-up'
+arch=('any')
+url='https://github.com/fa0311/DMMGamePlayerFastLauncher'
+license=('MIT')
+depends=(
+  'hicolor-icon-theme'
+  'python'
+  'python-coloredlogs'
+  'python-customtkinter'
+  'python-i18nice'
+  'python-pillow'
+  'python-psutil'
+  'python-pycryptodome'
+  'python-pypresence'
+  'python-requests'
+  'python-selenium'
+  'python-tqdm'
+  'python-typer'
+  'python-urllib3'
+  'python-yaml'
+  'tk'
+  'wine'
+)
+makedepends=('git')
+checkdepends=('xorg-server-xvfb')
+optdepends=(
+  'firefox: browser login support'
+  'google-chrome: browser login support'
+  'microsoft-edge-stable-bin: browser login support'
+  'noto-fonts-cjk: Japanese fonts for Tk GUI and Wine'
+  'xdg-user-dirs: desktop directory detection for shortcuts'
+  'xdg-utils: open data directory from GUI'
+)
+provides=('dmmgameplayerfastlauncher')
+conflicts=('dmmgameplayerfastlauncher')
+source=(
+  "${_pkgname}::git+https://github.com/fa0311/DMMGamePlayerFastLauncher.git"
+  "https://files.pythonhosted.org/packages/source/t/tkinter-colored-logging-handlers/${_tclh_pkg}-${_tclh_ver}.tar.gz"
+  'dgp'
+  'dgp-gui'
+  'dmmgameplayerfastlauncher.desktop'
+)
+sha256sums=('SKIP'
+            'e15cecadfcb297f28de0bc055e14032d9bd7087e914c2afaa86eeea8238bd622'
+            'cbc0f1e63825155d3741d6be37a828cd1fd8aca28ba041012a406409e61f2f02'
+            'a2ac986e9990f9ed9e6eb28a3a4e12a007416c67bc6771d24625e9cd5e8a9ace'
+            'acd9707bcf79567873d1a62380a0bd4eccbd8c614bfb73f2535d73740008024b')
+
+pkgver() {
+  cd "${_pkgname}"
+  (
+    set -o pipefail
+    git describe --long --tags --abbrev=7 2>/dev/null \
+      | sed 's/^v//;s/-rc\./rc/;s/-rc/rc/;s/\([^-]*-g\)/r\1/;s/-/./g' \
+      || printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+  )
+}
+
+build() {
+  cd "${_pkgname}"
+  python tools/licenses.py LICENSE build-licenses.txt
+}
+
+check() {
+  cd "${_pkgname}"
+  PYTHONPATH="${_pkgname}" xvfb-run -a python -m unittest discover -s test -v
+}
+
+package() {
+  local _appdir="${pkgdir}/usr/lib/dmmgameplayerfastlauncher"
+  local _sharedir="${pkgdir}/usr/share/dmmgameplayerfastlauncher"
+
+  cd "${_pkgname}"
+
+  install -dm755 "${_appdir}"
+  cp -r --no-preserve=ownership "${_pkgname}"/. "${_appdir}/"
+  find "${_appdir}" -type d -name '__pycache__' -exec rm -rf {} +
+
+  cp -r --no-preserve=ownership "${srcdir}/${_tclh_pkg}-${_tclh_ver}/${_tclh_pkg}" "${_appdir}/"
+
+  install -dm755 "${_sharedir}"
+  cp -r --no-preserve=ownership assets "${_sharedir}/"
+  install -Dm644 build-licenses.txt "${_sharedir}/assets/license/LICENSE"
+
+  chmod -R u=rwX,go=rX "${_appdir}" "${_sharedir}"
+
+  python -m compileall -q -f -d /usr/lib/dmmgameplayerfastlauncher "${_appdir}"
+  python -O -m compileall -q -f -d /usr/lib/dmmgameplayerfastlauncher "${_appdir}"
+
+  install -Dm755 docker/proton/dgp-proton -t "${_appdir}/proton"
+  install -Dm644 docker/proton/launch.cmd -t "${_appdir}/proton"
+
+  install -Dm755 "${srcdir}/dgp" -t "${pkgdir}/usr/bin"
+  install -Dm755 "${srcdir}/dgp-gui" -t "${pkgdir}/usr/bin"
+  ln -s dgp-gui "${pkgdir}/usr/bin/dmmgameplayerfastlauncher"
+  ln -s ../lib/dmmgameplayerfastlauncher/proton/dgp-proton "${pkgdir}/usr/bin/dgp-proton"
+
+  install -Dm644 assets/icons/DMMGamePlayerFastLauncher.png \
+    "${pkgdir}/usr/share/icons/hicolor/512x512/apps/dmmgameplayerfastlauncher.png"
+  install -Dm644 "${srcdir}/dmmgameplayerfastlauncher.desktop" \
+    -t "${pkgdir}/usr/share/applications"
+
+  install -Dm644 LICENSE -t "${pkgdir}/usr/share/licenses/${pkgname}"
+  install -Dm644 "${srcdir}/${_tclh_pkg}-${_tclh_ver}/LICENSE" \
+    "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE.tkinter-colored-logging-handlers"
+}

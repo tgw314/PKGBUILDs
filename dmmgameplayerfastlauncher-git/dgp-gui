@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+
+directory="$HOME/.dmmgameplayerfastlauncher/gui"
+mkdir -p "$directory"
+ln -sfn /usr/share/dmmgameplayerfastlauncher/assets "$directory/assets"
+cd "$directory"
+exec /usr/bin/python /usr/lib/dmmgameplayerfastlauncher/DMMGamePlayerFastLauncher.py "$@"
