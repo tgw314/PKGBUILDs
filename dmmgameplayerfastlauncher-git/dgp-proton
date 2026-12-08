@@ -13,4 +13,31 @@ if [ -z "${DGP_PROTON:-}" ]; then
   done
 fi
 
+if [ -z "${DGP_PROTON_NO_UMU:-}" ] && [ -n "${DGP_PROTON:-}" ] && command -v umu-run >/dev/null 2>&1; then
+  : "${1:?Usage: dgp-proton <program> [args...]}"
+  export STEAM_COMPAT_DATA_PATH="${STEAM_COMPAT_DATA_PATH:-$HOME/.dmmgameplayerfastlauncher/proton}"
+  export STEAM_COMPAT_CLIENT_INSTALL_PATH="${STEAM_COMPAT_CLIENT_INSTALL_PATH:-$STEAM_COMPAT_DATA_PATH}"
+  export WINEPREFIX="${STEAM_COMPAT_DATA_PATH}"
+  export PROTONPATH="${DGP_PROTON}"
+  export PROTON_VERB="${PROTON_VERB:-run}"
+  export GAMEID="${GAMEID:-umu-default}"
+  export WINE_SERVICES_SESSION0=1
+  export LANG=ja_JP.UTF-8 LC_ALL=ja_JP.UTF-8
+  mkdir -p "${STEAM_COMPAT_DATA_PATH}"
+
+  cp -f /usr/lib/dmmgameplayerfastlauncher/proton/launch.cmd "${STEAM_COMPAT_DATA_PATH}/launch.cmd"
+
+  windows_path() {
+    local path
+    path="$(realpath "$1")"
+    echo "Z:${path//\//\\}"
+  }
+
+  script="$(windows_path "${STEAM_COMPAT_DATA_PATH}/launch.cmd")"
+  program="$(windows_path "$1")"
+  export STEAM_COMPAT_INSTALL_PATH="${STEAM_COMPAT_INSTALL_PATH:-$(dirname "$(realpath "$1")")}"
+  shift
+  exec umu-run cmd.exe /c "${script}" "${program}" "$@"
+fi
+
 exec /usr/lib/dmmgameplayerfastlauncher/proton/dgp-proton "$@"

@@ -4,7 +4,7 @@ _pkgname=DMMGamePlayerFastLauncher
 _tclh_pkg=tkinter_colored_logging_handlers
 _tclh_ver=0.0.4
 pkgver=6.5.0rc5.r20.gfe42d3d
-pkgrel=3
+pkgrel=4
 pkgdesc='DMM Game Player Fast Launcher for secure and fast start-up'
 arch=('any')
 url='https://github.com/fa0311/DMMGamePlayerFastLauncher'
@@ -37,6 +37,7 @@ optdepends=(
   'google-chrome: browser login support'
   'microsoft-edge-stable-bin: browser login support'
   'noto-fonts-cjk: Japanese fonts for Tk GUI and Wine'
+  'umu-launcher: Steam Linux Runtime container for Proton'
   'xdg-user-dirs: desktop directory detection for shortcuts'
   'xdg-utils: open data directory from GUI'
 )
@@ -54,7 +55,7 @@ sha256sums=('SKIP'
             'e15cecadfcb297f28de0bc055e14032d9bd7087e914c2afaa86eeea8238bd622'
             'cbc0f1e63825155d3741d6be37a828cd1fd8aca28ba041012a406409e61f2f02'
             'a2ac986e9990f9ed9e6eb28a3a4e12a007416c67bc6771d24625e9cd5e8a9ace'
-            'e14505752546a720c1211d06db7f544eab34f2bb077eabd23ff84cd0491835a6'
+            'ad970a10a46655a9b4057d7d760208b30be0f3ea0ef18a6440605ae4cff91b50'
             'acd9707bcf79567873d1a62380a0bd4eccbd8c614bfb73f2535d73740008024b')
 
 pkgver() {
