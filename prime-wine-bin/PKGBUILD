@@ -1,0 +1,28 @@
+# Maintainer : Koki Tagawa <me@k0k1.dev>
+pkgname=prime-wine-bin
+_pkgname=prime-wine
+pkgver=0.1.1
+pkgrel=1
+pkgdesc='Alternative approach to enable Prime Video HD playback on Linux, using Wine and Brave'
+arch=('x86_64')
+url='https://github.com/NelloKudo/prime-wine'
+license=('AGPL-3.0-only')
+depends=('bash' 'cabextract' 'gcc-libs' 'glibc' 'hicolor-icon-theme' 'tar' 'xz')
+provides=('prime-wine')
+conflicts=('prime-wine')
+options=('!strip' '!debug')
+source=("${_pkgname}-${pkgver}-x86_64.AppImage::https://github.com/NelloKudo/prime-wine/releases/download/v${pkgver}/PrimeWine-x86_64.AppImage")
+noextract=("${_pkgname}-${pkgver}-x86_64.AppImage")
+sha256sums=('1d5506817db61ce153fde12fc0b57fd5ed724ca8be703deded655f765f9ecc64')
+
+prepare() {
+  chmod +x "${srcdir}/${_pkgname}-${pkgver}-x86_64.AppImage"
+  rm -rf "${srcdir}/squashfs-root"
+  (cd "${srcdir}" && "./${_pkgname}-${pkgver}-x86_64.AppImage" --appimage-extract)
+}
+
+package() {
+  install -Dm755 "${srcdir}/squashfs-root/usr/bin/prime-wine" "${pkgdir}/usr/bin/prime-wine"
+  install -Dm644 "${srcdir}/squashfs-root/prime-wine.desktop" "${pkgdir}/usr/share/applications/prime-wine.desktop"
+  install -Dm644 "${srcdir}/squashfs-root/prime-wine.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/prime-wine.png"
+}
