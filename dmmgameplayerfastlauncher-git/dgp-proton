@@ -40,4 +40,4 @@ if [ -z "${DGP_PROTON_NO_UMU:-}" ] && [ -n "${DGP_PROTON:-}" ] && command -v umu
   exec umu-run cmd.exe /c "${script}" "${program}" "$@"
 fi
 
-exec /usr/lib/dmmgameplayerfastlauncher/proton/dgp-proton "$@"
+exec /usr/lib/dmmgameplayerfastlauncher/proton/dgp-proton "${DGP_PROTON:?Set DGP_PROTON to the folder of Proton, or install dwproton-bin}" "$@"

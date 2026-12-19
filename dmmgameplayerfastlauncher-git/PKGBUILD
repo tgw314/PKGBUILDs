@@ -3,8 +3,8 @@ pkgname=dmmgameplayerfastlauncher-git
 _pkgname=DMMGamePlayerFastLauncher
 _tclh_pkg=tkinter_colored_logging_handlers
 _tclh_ver=0.0.4
-pkgver=6.5.0rc5.r20.gfe42d3d
-pkgrel=4
+pkgver=6.5.0.r0.g26bcd1e
+pkgrel=1
 pkgdesc='DMM Game Player Fast Launcher for secure and fast start-up'
 arch=('any')
 url='https://github.com/fa0311/DMMGamePlayerFastLauncher'
@@ -55,7 +55,7 @@ sha256sums=('SKIP'
             'e15cecadfcb297f28de0bc055e14032d9bd7087e914c2afaa86eeea8238bd622'
             'cbc0f1e63825155d3741d6be37a828cd1fd8aca28ba041012a406409e61f2f02'
             'a2ac986e9990f9ed9e6eb28a3a4e12a007416c67bc6771d24625e9cd5e8a9ace'
-            'ad970a10a46655a9b4057d7d760208b30be0f3ea0ef18a6440605ae4cff91b50'
+            'c6e0e7858bcfe41c68f04474a8ca8333e271116cffa82ff5696b2ec47f5b9a0b'
             'acd9707bcf79567873d1a62380a0bd4eccbd8c614bfb73f2535d73740008024b')
 
 pkgver() {
@@ -99,8 +99,8 @@ package() {
   python -m compileall -q -f -d /usr/lib/dmmgameplayerfastlauncher "${_appdir}"
   python -O -m compileall -q -f -d /usr/lib/dmmgameplayerfastlauncher "${_appdir}"
 
-  install -Dm755 docker/proton/dgp-proton -t "${_appdir}/proton"
-  install -Dm644 docker/proton/launch.cmd -t "${_appdir}/proton"
+  install -Dm755 "${_pkgname}/proton/dgp-proton" -t "${_appdir}/proton"
+  install -Dm644 "${_pkgname}/proton/launch.cmd" -t "${_appdir}/proton"
 
   install -Dm755 "${srcdir}/dgp" -t "${pkgdir}/usr/bin"
   install -Dm755 "${srcdir}/dgp-gui" -t "${pkgdir}/usr/bin"
