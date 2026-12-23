@@ -1,0 +1,96 @@
+# Maintainer: Koki Tagawa <me@k0k1.dev>
+pkgname=gemini-workspace-git
+_pkgname=gemini-workspace
+pkgver=r1277.dad198a
+pkgrel=1
+pkgdesc='Gemini Web AGY MCP server with OAuth 2.1, deterministic local tools, Code Mode, and Skills'
+arch=('any')
+url='https://github.com/cunninghamcard-bit/gemini-workspace'
+license=('MIT')
+depends=('nodejs>=22.19')
+makedepends=('git' 'pnpm')
+optdepends=('python: PTY support for run_command'
+            'ripgrep: fast text and regex search in batch_search'
+            'git: read-only git queries in batch_search')
+provides=('gemini-workspace')
+conflicts=('gemini-workspace')
+source=("${_pkgname}::git+${url}.git")
+sha256sums=('SKIP')
+
+# Upstream pins pnpm@11.25.0 via "packageManager" in package.json; do not let
+# pnpm/Corepack download or switch to that version, and keep the store local.
+# (Applied inline per pnpm invocation to avoid a non-standard PKGBUILD variable.)
+export COREPACK_ENABLE_STRICT=0
+
+pkgver() {
+  cd "${_pkgname}"
+  local _ver
+  _ver=$(git describe --long --tags --abbrev=7 2>/dev/null || true)
+  if [[ -n "${_ver}" ]]; then
+    printf '%s' "${_ver/^v}" | sed -e 's/\([^-]*-g\)/r\1/' -e 's/-/./g'
+  else
+    printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+  fi
+}
+
+build() {
+  cd "${_pkgname}"
+  npm_config_manage_package_manager_versions=false pnpm install \
+    --frozen-lockfile \
+    --store-dir="${srcdir}/pnpm-store" \
+    --config.manage-package-manager-versions=false
+  npm_config_manage_package_manager_versions=false pnpm run build
+}
+
+check() {
+  cd "${_pkgname}"
+  npm_config_manage_package_manager_versions=false pnpm test
+}
+
+package() {
+  cd "${_pkgname}"
+
+  # Install production dependencies only, in a fresh staging directory.
+  # Pruning the full (dev) install in place leaves orphaned entries under
+  # node_modules/.pnpm/ (e.g. esbuild/tsx/typescript), so install prod-only
+  # from scratch against the frozen lockfile instead. Copy (do not hardlink)
+  # from the store so the shipped tree has no cross-directory hardlinks.
+  # The compiled dist/ output must be used at runtime: bin/run-entrypoint.js
+  # loads src/*.ts via tsx whenever a src/ directory is present next to bin/,
+  # so src/ must not be installed.
+  local _prod="${srcdir}/prod-install"
+  rm -rf "${_prod}"
+  install -d "${_prod}"
+  cp package.json pnpm-lock.yaml pnpm-workspace.yaml "${_prod}/"
+  (
+    cd "${_prod}"
+    npm_config_manage_package_manager_versions=false pnpm install \
+      --prod \
+      --offline \
+      --frozen-lockfile \
+      --package-import-method=copy \
+      --store-dir="${srcdir}/pnpm-store" \
+      --config.manage-package-manager-versions=false
+  )
+
+  local _dest="${pkgdir}/usr/lib/${_pkgname}"
+  install -Dm644 package.json -t "${_dest}"
+  cp -a bin dist "${_dest}/"
+  cp -a "${_prod}/node_modules" "${_dest}/"
+  # pnpm metadata files embed absolute $srcdir/store paths; not needed at runtime.
+  rm -f "${_dest}/node_modules/.modules.yaml" \
+    "${_dest}/node_modules/.pnpm-workspace-state-v1.json"
+  # Drop unused dependency CLI shims (e.g. semver/node-which in .bin/);
+  # the runtime only imports libraries from node_modules.
+  find "${_dest}/node_modules" -type d -name .bin -exec rm -rf {} +
+  find "${_dest}" -type d -empty -delete
+  chmod 755 "${_dest}/bin/gemini-workspace.js" "${_dest}/bin/mcp-stdio.js"
+
+  install -d "${pkgdir}/usr/bin"
+  ln -s "../lib/${_pkgname}/bin/gemini-workspace.js" "${pkgdir}/usr/bin/gemini-workspace"
+  ln -s "../lib/${_pkgname}/bin/mcp-stdio.js" "${pkgdir}/usr/bin/gemini-workspace-stdio"
+
+  install -Dm644 LICENSE -t "${pkgdir}/usr/share/licenses/${pkgname}"
+  install -Dm644 'src/agy-fast/LICENSE' "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE.agy-fast"
+  install -Dm644 README.md -t "${pkgdir}/usr/share/doc/${pkgname}"
+}
