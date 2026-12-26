@@ -64,12 +64,10 @@ jobs:
           rm -rf "${work_dir}"
           mkdir -p "${work_dir}"
 
-          git clone --filter=blob:none --no-checkout --branch master --single-branch \
+          git clone --filter=blob:none --sparse --branch master --single-branch \
             https://github.com/coz-m/MPLUS_FONTS.git "${work_dir}/upstream"
 
-          git -C "${work_dir}/upstream" sparse-checkout init --no-cone
-          git -C "${work_dir}/upstream" sparse-checkout set '/fonts/otf/*.otf' '/OFL.txt'
-          git -C "${work_dir}/upstream" checkout master
+          git -C "${work_dir}/upstream" sparse-checkout set --no-cone '/fonts/otf/*.otf' '/OFL.txt'
 
           commit="$(git -C "${work_dir}/upstream" rev-parse HEAD)"
           short_sha="$(git -C "${work_dir}/upstream" rev-parse --short HEAD)"
