@@ -1,0 +1,149 @@
+name: Update otf-mplus
+
+on:
+  schedule:
+    # Weekly on Monday at 03:00 UTC (12:00 JST)
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Force rebuild even if upstream commit is unchanged'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-otf-mplus
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PKGBUILDs
+        uses: actions/checkout@v4
+
+      - name: Check upstream commit
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          current_commit="$(sed -n "s/^_commit='\([^']*\)'.*/\1/p" otf-mplus/PKGBUILD)"
+          upstream_commit="$(git ls-remote https://github.com/coz-m/MPLUS_FONTS.git refs/heads/master | awk '{print $1}')"
+          if [[ -z "${upstream_commit}" ]]; then
+            echo "Failed to resolve upstream commit" >&2
+            exit 1
+          fi
+          echo "current=${current_commit}" >> "${GITHUB_OUTPUT}"
+          echo "upstream=${upstream_commit}" >> "${GITHUB_OUTPUT}"
+          if [[ "${current_commit}" != "${upstream_commit}" || "${{ inputs.force }}" == "true" ]]; then
+            echo "needs_update=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "needs_update=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Ensure zstd is installed
+        if: steps.check.outputs.needs_update == 'true'
+        shell: bash
+        run: |
+          if ! command -v zstd >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y zstd
+          fi
+
+      - name: Fetch fonts/otf via sparse-checkout and build tarball
+        if: steps.check.outputs.needs_update == 'true'
+        id: pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          work_dir="${RUNNER_TEMP}/mplus-work"
+          rm -rf "${work_dir}"
+          mkdir -p "${work_dir}"
+
+          git clone --filter=blob:none --no-checkout --branch master --single-branch \
+            https://github.com/coz-m/MPLUS_FONTS.git "${work_dir}/upstream"
+
+          git -C "${work_dir}/upstream" sparse-checkout init --no-cone
+          git -C "${work_dir}/upstream" sparse-checkout set '/fonts/otf/*.otf' '/OFL.txt'
+          git -C "${work_dir}/upstream" checkout master
+
+          commit="$(git -C "${work_dir}/upstream" rev-parse HEAD)"
+          short_sha="$(git -C "${work_dir}/upstream" rev-parse --short HEAD)"
+          rev_count="$(git -C "${work_dir}/upstream" rev-list --count HEAD)"
+          commit_epoch="$(git -C "${work_dir}/upstream" show -s --format=%ct HEAD)"
+          pkgver="r${rev_count}.${short_sha}"
+
+          stage_dir="otf-mplus-${pkgver}"
+          tarball="${work_dir}/${stage_dir}.tar.zst"
+
+          mkdir -p "${work_dir}/${stage_dir}/fonts/otf"
+          cp "${work_dir}/upstream/fonts/otf/"*.otf "${work_dir}/${stage_dir}/fonts/otf/"
+          cp "${work_dir}/upstream/OFL.txt" "${work_dir}/${stage_dir}/OFL.txt"
+
+          tar -C "${work_dir}" \
+            --sort=name \
+            --mtime="@${commit_epoch}" \
+            --owner=0 --group=0 --numeric-owner \
+            -I 'zstd -T0 -15' \
+            -cf "${tarball}" "${stage_dir}"
+
+          sha256="$(sha256sum "${tarball}" | awk '{print $1}')"
+
+          echo "commit=${commit}" >> "${GITHUB_OUTPUT}"
+          echo "pkgver=${pkgver}" >> "${GITHUB_OUTPUT}"
+          echo "tag=${stage_dir}" >> "${GITHUB_OUTPUT}"
+          echo "tarball=${tarball}" >> "${GITHUB_OUTPUT}"
+          echo "sha256=${sha256}" >> "${GITHUB_OUTPUT}"
+
+      - name: Publish GitHub Release
+        if: steps.check.outputs.needs_update == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${{ steps.pack.outputs.tag }}"
+          tarball="${{ steps.pack.outputs.tarball }}"
+          pkgver="${{ steps.pack.outputs.pkgver }}"
+          commit="${{ steps.pack.outputs.commit }}"
+
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            gh release upload "${tag}" "${tarball}" --clobber
+          else
+            gh release create "${tag}" "${tarball}" \
+              --title "otf-mplus ${pkgver}" \
+              --notes "OTF subset archive (\`fonts/otf/*.otf\` + \`OFL.txt\`) from coz-m/MPLUS_FONTS@${commit}."
+          fi
+
+      - name: Update PKGBUILD and push
+        if: steps.check.outputs.needs_update == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          commit="${{ steps.pack.outputs.commit }}"
+          pkgver="${{ steps.pack.outputs.pkgver }}"
+          sha256="${{ steps.pack.outputs.sha256 }}"
+
+          sed -i \
+            -e "s/^_commit=.*/_commit='${commit}'/" \
+            -e "s/^pkgver=.*/pkgver=${pkgver}/" \
+            -e "s/^pkgrel=.*/pkgrel=1/" \
+            -e "s/^sha256sums=.*/sha256sums=('${sha256}')/" \
+            otf-mplus/PKGBUILD
+
+          bash -n otf-mplus/PKGBUILD
+
+          if git diff --quiet -- otf-mplus/PKGBUILD; then
+            echo "No changes to otf-mplus/PKGBUILD"
+            exit 0
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add otf-mplus/PKGBUILD
+          git commit -m "otf-mplus: update to ${pkgver}"
+          git push

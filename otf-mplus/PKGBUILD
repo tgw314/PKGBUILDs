@@ -1,0 +1,20 @@
+# Maintainer: Koki Tagawa <me@k0k1.dev>
+
+pkgname=otf-mplus
+_commit=''
+pkgver=0.0.0
+pkgrel=1
+pkgdesc='A little nifty font family for everyday usage'
+arch=('any')
+url='https://mplusfonts.github.io/'
+license=('OFL-1.1')
+provides=('otf-mplus-git')
+conflicts=('otf-mplus-git')
+source=("https://github.com/tgw314/PKGBUILDs/releases/download/${pkgname}-${pkgver}/${pkgname}-${pkgver}.tar.zst")
+sha256sums=('SKIP')
+
+package() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  install -Dm644 fonts/otf/*.otf -t "${pkgdir}/usr/share/fonts/OTF/"
+  install -Dm644 OFL.txt "${pkgdir}/usr/share/licenses/${pkgname}/OFL.txt"
+}

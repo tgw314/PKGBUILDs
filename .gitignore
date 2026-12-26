@@ -1,4 +1,6 @@
 */*/
+!.github/
+!.github/workflows/
 **/*.tgz
 **/*.tar.gz
 **/*.tar.xz
