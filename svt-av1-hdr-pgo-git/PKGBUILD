@@ -21,7 +21,8 @@ sha256sums=('SKIP')
 pkgver() {
   cd "${srcdir}/${_pkgname}"
   local _tag
-  _tag=$(curl -sfL "https://api.github.com/repos/juliobbv-p/${_pkgname}/releases/latest" | jq -r '.tag_name // empty')
+  _tag=$(curl -sfL "https://api.github.com/repos/juliobbv-p/${_pkgname}/releases?per_page=10" | \
+    jq -r '[.[] | select(.draft == false and (.assets | any(.name | startswith("Linux_x86-64_") and endswith(".tar.xz"))))][0].tag_name // empty')
   if [[ "$_tag" = pgo-build-* ]]; then
     local _suffix="${_tag#pgo-build-}"
     local _date="${_suffix%-*}"
@@ -42,9 +43,10 @@ prepare() {
   cd "${srcdir}/${_pkgname}"
 
   local _release_data
-  _release_data=$(curl -sfL "https://api.github.com/repos/juliobbv-p/${_pkgname}/releases/latest") || true
+  _release_data=$(curl -sfL "https://api.github.com/repos/juliobbv-p/${_pkgname}/releases?per_page=10" | \
+    jq -c '[.[] | select(.draft == false and (.assets | any(.name | startswith("Linux_x86-64_") and endswith(".tar.xz"))))][0] // empty') || true
   if [[ -z "$_release_data" ]]; then
-    error "Failed to fetch latest release from GitHub API"
+    error "Failed to fetch latest release with Linux x86-64 assets from GitHub API"
     return 1
   fi
 
