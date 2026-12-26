@@ -6,12 +6,12 @@
 pkgname=svt-av1-hdr-pgo-git
 _pkgname=svt-av1-hdr
 pkgver=20260715.8b4b9f5
-pkgrel=1
+pkgrel=2
 pkgdesc='SVT-AV1 Encoder with perceptual enhancements (shared lib from source, CLI from GHA PGO/LTO build)'
 arch=('x86_64')
 url='https://github.com/juliobbv-p/svt-av1-hdr'
 license=('BSD-3-Clause-Clear' 'custom: Alliance for Open Media Patent License 1.0')
-depends=('glibc' 'gcc-libs')
+depends=('glibc' 'libgcc')
 makedepends=('git' 'cmake' 'yasm' 'clang' 'mold' 'llvm' 'curl' 'jq')
 provides=('svt-av1' 'svt-av1-git' 'svt-av1-hdr')
 conflicts=('svt-av1' 'svt-av1-git' 'svt-av1-hdr-git' 'svt-av1-hdr-optimized-git')

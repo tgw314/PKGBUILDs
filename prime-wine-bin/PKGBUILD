@@ -2,12 +2,12 @@
 pkgname=prime-wine-bin
 _pkgname=prime-wine
 pkgver=0.1.1
-pkgrel=1
+pkgrel=2
 pkgdesc='Alternative approach to enable Prime Video HD playback on Linux, using Wine and Brave'
 arch=('x86_64')
 url='https://github.com/NelloKudo/prime-wine'
 license=('AGPL-3.0-only')
-depends=('bash' 'cabextract' 'gcc-libs' 'glibc' 'hicolor-icon-theme' 'tar' 'xz')
+depends=('bash' 'cabextract' 'glibc' 'hicolor-icon-theme' 'libgcc' 'tar' 'xz')
 provides=('prime-wine')
 conflicts=('prime-wine')
 options=('!strip' '!debug')
